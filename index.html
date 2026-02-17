@@ -1,0 +1,1265 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>Si-3.26 Аналитик | Реальное время</title>
+    <script src="https://unpkg.com/lightweight-charts@4.0.1/dist/lightweight-charts.standalone.production.js"></script>
+    <style>
+        :root {
+            --bg: #0d1117;
+            --card: #161b22;
+            --border: #30363d;
+            --text: #c9d1d9;
+            --accent: #8957e5;
+            --buy: #238636;
+            --sell: #f85149;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            padding: 12px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        h2 {
+            text-align: center;
+            font-size: clamp(1.2rem, 5vw, 1.8rem);
+            margin: 0 0 12px 0;
+            font-weight: 500;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 16px;
+            max-width: 1400px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 16px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            position: relative;
+        }
+
+        #chart {
+            height: 450px;
+            width: 100%;
+            position: relative;
+            background: var(--card);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .timeframe-selector {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+            justify-content: flex-start;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 12px;
+            position: relative;
+            z-index: 10;
+        }
+
+        .tf-btn {
+            background: transparent;
+            color: var(--text);
+            border: 1px solid transparent;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            opacity: 0.7;
+            white-space: nowrap;
+            position: relative;
+            z-index: 11;
+            pointer-events: auto;
+            min-width: 50px;
+            text-align: center;
+        }
+
+        .tf-btn.active {
+            background: var(--accent);
+            color: white;
+            opacity: 1;
+            border-color: var(--accent);
+            box-shadow: 0 2px 8px rgba(137, 87, 229, 0.4);
+        }
+
+        .tf-btn:hover {
+            opacity: 1;
+            background: rgba(137, 87, 229, 0.2);
+            border-color: var(--accent);
+        }
+
+        .tf-btn:active {
+            transform: scale(0.95);
+        }
+
+        .signal-display {
+            text-align: center;
+            padding: 16px;
+            border-radius: 16px;
+            border: 2px solid var(--border);
+            margin-bottom: 16px;
+            transition: all 0.2s;
+        }
+
+        .buy {
+            border-color: var(--buy);
+            color: #3fb950;
+            background: rgba(35, 134, 54, 0.15);
+        }
+
+        .sell {
+            border-color: var(--sell);
+            color: var(--sell);
+            background: rgba(248, 81, 73, 0.15);
+        }
+
+        .hold {
+            border-color: #8b949e;
+            color: #8b949e;
+        }
+
+        .auto-update-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin: 16px 0;
+            padding: 8px 0;
+            border-top: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .auto-update-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        .timer {
+            background: #21262d;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 600;
+            font-family: monospace;
+        }
+
+        input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            accent-color: var(--accent);
+            cursor: pointer;
+        }
+
+        input, textarea {
+            width: 100%;
+            padding: 12px;
+            background: #0d1117;
+            color: white;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            margin-top: 8px;
+            font-size: 16px;
+        }
+
+        button {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 14px 16px;
+            cursor: pointer;
+            border-radius: 14px;
+            width: 100%;
+            font-weight: 600;
+            font-size: 16px;
+            margin-top: 10px;
+            transition: opacity 0.2s;
+            -webkit-tap-highlight-color: transparent;
+            position: relative;
+            z-index: 5;
+        }
+
+        button:active {
+            opacity: 0.8;
+            transform: scale(0.98);
+        }
+
+        button.small {
+            background: #21262d;
+            padding: 10px;
+            font-size: 14px;
+            margin-top: 8px;
+        }
+
+        button.small.active {
+            background: var(--accent);
+        }
+
+        .info {
+            font-size: 13px;
+            color: #8b949e;
+            margin: 10px 0 0;
+            word-break: break-word;
+            line-height: 1.5;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .warning {
+            color: #f85149;
+            font-size: 12px;
+            margin: 10px 0 0;
+            line-height: 1.5;
+        }
+
+        .warning a {
+            color: #58a6ff;
+            text-decoration: none;
+        }
+
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: var(--card);
+            padding: 12px 24px;
+            border-radius: 40px;
+            border: 1px solid var(--border);
+            box-shadow: 0 4px 12px black;
+            white-space: nowrap;
+            font-size: 14px;
+            z-index: 100;
+            display: none;
+        }
+
+        .last-update {
+            text-align: center;
+            font-size: 12px;
+            color: #8b949e;
+            margin-top: 8px;
+        }
+
+        .price-ticker {
+            display: flex;
+            justify-content: space-around;
+            margin: 12px 0;
+            padding: 12px;
+            background: #0d1117;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+        }
+
+        .ticker-item {
+            text-align: center;
+        }
+
+        .ticker-label {
+            font-size: 11px;
+            color: #8b949e;
+            text-transform: uppercase;
+            margin-bottom: 4px;
+        }
+
+        .ticker-value {
+            font-size: 20px;
+            font-weight: 700;
+            font-family: 'Courier New', monospace;
+        }
+
+        .ticker-change {
+            font-size: 12px;
+            margin-top: 2px;
+        }
+
+        .positive { color: #3fb950; }
+        .negative { color: #f85149; }
+
+        .explain-card {
+            margin-top: 16px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 16px;
+            width: 100%;
+            max-width: 1400px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .explain-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            user-select: none;
+            padding: 4px 0;
+        }
+
+        .explain-title {
+            color: var(--accent);
+            font-weight: 600;
+            font-size: 16px;
+        }
+
+        .explain-toggle {
+            background: none;
+            border: none;
+            color: var(--text);
+            font-size: 20px;
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            margin: 0;
+            background: #21262d;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .explain-toggle:hover {
+            transform: scale(1.1);
+        }
+
+        .explain-content {
+            margin-top: 16px;
+            font-size: 14px;
+            line-height: 1.6;
+            color: #8b949e;
+            transition: all 0.3s;
+        }
+
+        .explain-content.collapsed {
+            display: none;
+        }
+
+        .explain-content strong {
+            color: var(--text);
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .stat-item {
+            background: #0d1117;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 12px;
+            border: 1px solid var(--border);
+        }
+
+        .stat-label {
+            color: #8b949e;
+            font-size: 11px;
+            margin-bottom: 4px;
+        }
+
+        .stat-value {
+            color: var(--text);
+            font-weight: 600;
+            font-size: 13px;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 6px;
+            animation: pulse 2s infinite;
+        }
+
+        .status-indicator.active {
+            background: #3fb950;
+        }
+
+        .status-indicator.inactive {
+            background: #8b949e;
+            animation: none;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        @media (max-width: 900px) {
+            .grid { grid-template-columns: 1fr; }
+            #chart { height: 400px; }
+            .timeframe-selector { gap: 6px; }
+            .tf-btn { padding: 6px 12px; font-size: 13px; }
+        }
+
+        @media (max-width: 600px) {
+            body { padding: 8px; }
+            .card { padding: 12px; border-radius: 16px; }
+            .tf-btn { padding: 6px 10px; font-size: 12px; min-width: 40px; }
+            #chart { height: 320px; }
+            #signal_text { font-size: 22px !important; }
+            button { padding: 14px 12px; font-size: 16px; }
+            .explain-card { padding: 12px; }
+            .price-ticker { flex-direction: column; gap: 8px; }
+            .ticker-value { font-size: 18px; }
+        }
+    </style>
+</head>
+<body>
+    <h2>Анализ Si-3.26 (H6) / фьючерс SiH6 (реальное время)</h2>
+
+    <div class="grid">
+        <div class="card" id="chartContainer">
+            <div class="timeframe-selector" id="tfSelector">
+                <button class="tf-btn" data-tf="1" type="button">M1</button>
+                <button class="tf-btn" data-tf="10" type="button">M10</button>
+                <button class="tf-btn active" data-tf="60" type="button">1H</button>
+                <button class="tf-btn" data-tf="240" type="button">4H</button>
+                <button class="tf-btn" data-tf="1440" type="button">1D</button>
+                <button class="tf-btn" data-tf="10080" type="button">1W</button>
+            </div>
+            <div id="chart" style="height: 400px;">
+                <div id="loading">Загрузка данных MOEX...</div>
+            </div>
+            <div class="last-update" id="lastUpdate">
+                <span class="status-indicator inactive" id="statusIndicator"></span>
+                Последнее обновление: -
+            </div>
+        </div>
+
+        <div class="side">
+            <div class="card">
+                <div class="price-ticker" id="priceTicker">
+                    <div class="ticker-item">
+                        <div class="ticker-label">Цена</div>
+                        <div class="ticker-value" id="currentPrice">-</div>
+                        <div class="ticker-change" id="priceChange">-</div>
+                    </div>
+                    <div class="ticker-item">
+                        <div class="ticker-label">Изменение</div>
+                        <div class="ticker-value" id="changePercent">-</div>
+                        <div class="ticker-change" id="changeValue">-</div>
+                    </div>
+                </div>
+
+                <div id="signal_ui" class="signal-display hold">
+                    <div style="font-size: 11px; opacity: 0.7;">DEEPSEEK V3 SIGNAL</div>
+                    <div id="signal_text" style="font-size: 26px; font-weight: bold;">ОЖИДАНИЕ</div>
+                </div>
+                <div id="ai_desc" class="info">Нажмите кнопку для AI‑анализа</div>
+                
+                <div class="stats-grid" id="statsGrid" style="display: none;">
+                    <div class="stat-item">
+                        <div class="stat-label">RSI (14)</div>
+                        <div class="stat-value" id="statRsi">-</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">MACD</div>
+                        <div class="stat-value" id="statMacd">-</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">EMA 20/50</div>
+                        <div class="stat-value" id="statEma">-</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">Тренд</div>
+                        <div class="stat-value" id="statTrend">-</div>
+                    </div>
+                </div>
+
+                <div class="auto-update-row">
+                    <label class="auto-update-label">
+                        <input type="checkbox" id="autoUpdateCheck" checked> 
+                        <span class="status-indicator active" id="autoStatus"></span>
+                        Автообновление (30 сек)
+                    </label>
+                    <span class="timer" id="timerDisplay">00:30</span>
+                </div>
+
+                <button onclick="analyzeWithAI()" type="button">🚀 ЗАПУСТИТЬ AI АНАЛИЗ</button>
+                <button class="small" onclick="toggleProxy()" id="proxyBtn" type="button">🔁 CORS-прокси: ВЫКЛ</button>
+                <p class="warning">
+                    ⚠️ Если AI выдаёт ошибку CORS, установите расширение 
+                    <a href="https://chrome.google.com/webstore/detail/allow-cors-access-control/lhobafahddgcelffkeicbaginigbkjea" target="_blank" rel="noopener">Allow CORS</a>
+                </p>
+            </div>
+
+            <div class="card" style="margin-top: 16px;">
+                <label style="font-weight: 500;">🔑 OpenRouter API Key:</label>
+                <input type="password" id="api_key_input" placeholder="sk-or-v1-..." value="">
+                <button style="background: #21262d;" onclick="saveConfig()" type="button">💾 Сохранить ключ</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="explain-card">
+        <div class="explain-header" onclick="toggleExplain()">
+            <span class="explain-title">📘 Как DeepSeek анализирует график</span>
+            <span class="explain-toggle" id="explainToggle">−</span>
+        </div>
+        <div class="explain-content" id="explainContent">
+            <strong>Технические индикаторы:</strong> RSI (14), MACD, скользящие средние (EMA20/50/200), уровни поддержки/сопротивления, анализ объёмов.<br>
+            <span id="tfDescription"></span><br>
+            <strong>Подход:</strong> DeepSeek получает свежие данные, рассчитывает индикаторы и выдаёт сигнал на основе многофакторного анализа.
+        </div>
+    </div>
+
+    <script>
+        // ============================================
+        // ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ
+        // ============================================
+        const TICKER = "SiH6";
+        
+        // Кэш данных для каждого таймфрейма
+        const tfDataCache = new Map();
+        
+        // Текущее состояние
+        let currentTf = 60;
+        let useProxy = false;
+        
+        // Интервалы
+        let autoUpdateInterval = null;
+        let aiUpdateInterval = null;
+        let countdownInterval = null;
+        let countdownSeconds = 30;
+        
+        // График
+        let currentChart = null;
+        let candleSeries = null;
+        let currentPriceLine = null;
+        
+        // AbortController для отмены запросов
+        let currentAbortController = null;
+        
+        // ID текущего запроса для предотвращения race condition
+        let currentRequestId = 0;
+
+        // ============================================
+        // КОНФИГУРАЦИЯ ТАЙМФРЕЙМОВ
+        // ============================================
+        const tfConfig = {
+            1: { interval: 1, daysBack: 2, name: '1 минута' },
+            10: { interval: 10, daysBack: 5, name: '10 минут' },
+            60: { interval: 60, daysBack: 30, name: '1 час' },
+            240: { interval: 24, daysBack: 90, name: '4 часа' },
+            1440: { interval: 'D', daysBack: 365, name: '1 день' },
+            10080: { interval: 'W', daysBack: 730, name: '1 неделя' }
+        };
+
+        // ============================================
+        // ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
+        // ============================================
+        function getFromDate(daysBack) {
+            const date = new Date();
+            date.setDate(date.getDate() - daysBack);
+            return date.toISOString().split('T')[0];
+        }
+
+        function getTillDate() {
+            const date = new Date();
+            date.setDate(date.getDate() + 1);
+            return date.toISOString().split('T')[0];
+        }
+
+        function safeGetLocalStorage(key) {
+            try {
+                return localStorage.getItem(key);
+            } catch (e) {
+                console.warn('localStorage недоступен:', e);
+                return null;
+            }
+        }
+
+        function safeSetLocalStorage(key, value) {
+            try {
+                localStorage.setItem(key, value);
+                return true;
+            } catch (e) {
+                console.warn('localStorage недоступен:', e);
+                return false;
+            }
+        }
+
+        // ============================================
+        // ЗАГРУЗКА ДАННЫХ MOEX
+        // ============================================
+        async function fetchMoexData(timeframe = 60, isUpdate = false) {
+            // Отменяем предыдущий запрос если есть
+            if (currentAbortController) {
+                currentAbortController.abort();
+            }
+            currentAbortController = new AbortController();
+            
+            // Увеличиваем ID запроса
+            const requestId = ++currentRequestId;
+            
+            const loadingEl = document.getElementById('loading');
+            const config = tfConfig[timeframe];
+            
+            if (!config) {
+                loadingEl.innerHTML = '❌ Неподдерживаемый таймфрейм';
+                return;
+            }
+
+            if (!isUpdate) {
+                loadingEl.style.display = 'block';
+                loadingEl.innerText = 'Загрузка данных MOEX...';
+            }
+
+            const { interval, daysBack } = config;
+            const fromDate = getFromDate(daysBack);
+            const tillDate = getTillDate();
+
+            const url = `https://iss.moex.com/iss/engines/futures/markets/forts/securities/${TICKER}/candles.json?interval=${interval}&from=${fromDate}&till=${tillDate}`;
+
+            console.log(`[${requestId}] Загрузка данных:`, { timeframe, interval, fromDate, tillDate });
+
+            try {
+                const response = await fetch(url, {
+                    signal: currentAbortController.signal
+                });
+                
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                
+                const data = await response.json();
+                
+                // Проверяем что это всё ещё актуальный запрос
+                if (requestId !== currentRequestId) {
+                    console.log(`[${requestId}] Запрос устарел, игнорируем`);
+                    return;
+                }
+                
+                console.log(`[${requestId}] Получены данные:`, data.candles?.data?.length || 0, 'свечей');
+                
+                if (!data.candles || !data.candles.data || data.candles.data.length === 0) {
+                    throw new Error(`Нет данных для таймфрейма ${config.name}. Возможно, сегодня не торговый день.`);
+                }
+                
+                const columns = data.candles.columns;
+                const openIdx = columns.indexOf('open');
+                const closeIdx = columns.indexOf('close');
+                const highIdx = columns.indexOf('high');
+                const lowIdx = columns.indexOf('low');
+                const beginIdx = columns.indexOf('begin');
+                
+                const processedData = data.candles.data.map(c => {
+                    const dateStr = c[beginIdx];
+                    const timestamp = Math.floor(new Date(dateStr).getTime() / 1000);
+                    return {
+                        time: timestamp,
+                        open: parseFloat(c[openIdx]),
+                        high: parseFloat(c[highIdx]),
+                        low: parseFloat(c[lowIdx]),
+                        close: parseFloat(c[closeIdx])
+                    };
+                }).filter(c => 
+                    // Фильтруем некорректные данные
+                    !isNaN(c.open) && !isNaN(c.high) && 
+                    !isNaN(c.low) && !isNaN(c.close) &&
+                    c.high >= c.low && c.high >= c.open && 
+                    c.high >= c.close && c.low <= c.open && c.low <= c.close
+                );
+
+                processedData.sort((a, b) => a.time - b.time);
+                
+                if (processedData.length === 0) {
+                    throw new Error('Нет валидных данных после обработки');
+                }
+                
+                // Сохраняем в кэш
+                tfDataCache.set(timeframe, {
+                    data: processedData,
+                    lastUpdate: Date.now()
+                });
+                
+                console.log(`[${requestId}] Обработано свечей:`, processedData.length);
+                
+                // Обновляем UI только если это текущий таймфрейм
+                if (timeframe === currentTf) {
+                    if (!isUpdate) {
+                        renderChart(processedData);
+                    } else {
+                        updateChartData(processedData);
+                    }
+                    
+                    updatePriceTicker(processedData);
+                    updateLastUpdateTime();
+                }
+                
+                if (!isUpdate) {
+                    loadingEl.style.display = 'none';
+                    updateTfDescription(timeframe);
+                }
+                
+            } catch (err) {
+                if (err.name === 'AbortError') {
+                    console.log(`[${requestId}] Запрос отменён`);
+                    return;
+                }
+                
+                console.error(`[${requestId}] MOEX Error:`, err);
+                if (!isUpdate && timeframe === currentTf) {
+                    loadingEl.innerHTML = `❌ Ошибка: ${err.message}`;
+                }
+            }
+        }
+
+        // ============================================
+        // РЕНДЕРИНГ ГРАФИКА
+        // ============================================
+        function renderChart(data) {
+            if (typeof LightweightCharts === 'undefined') {
+                document.getElementById('loading').innerHTML = '❌ Библиотека графиков не загрузилась';
+                return;
+            }
+            
+            const chartContainer = document.getElementById('chart');
+            const loadingEl = document.getElementById('loading');
+            
+            // Уничтожаем старый график
+            if (currentChart) {
+                currentChart.remove();
+                currentChart = null;
+                candleSeries = null;
+                currentPriceLine = null;
+            }
+            
+            chartContainer.innerHTML = '';
+            chartContainer.appendChild(loadingEl);
+            
+            currentChart = LightweightCharts.createChart(chartContainer, {
+                layout: { 
+                    background: { color: '#161b22' }, 
+                    textColor: '#d1d4dc',
+                    fontSize: 12,
+                },
+                grid: { 
+                    vertLines: { color: '#30363d' }, 
+                    horzLines: { color: '#30363d' } 
+                },
+                timeScale: { 
+                    borderColor: '#30363d',
+                    timeVisible: true,
+                    secondsVisible: false,
+                    rightOffset: 5,
+                    barSpacing: 6,
+                },
+                crosshair: { 
+                    mode: LightweightCharts.CrosshairMode.Normal,
+                    vertLine: {
+                        color: '#758696',
+                        labelBackgroundColor: '#758696',
+                    },
+                    horzLine: {
+                        color: '#758696',
+                        labelBackgroundColor: '#758696',
+                    },
+                },
+                width: chartContainer.clientWidth,
+                height: 400,
+                rightPriceScale: {
+                    borderColor: '#30363d',
+                },
+            });
+            
+            candleSeries = currentChart.addCandlestickSeries({ 
+                upColor: '#238636', 
+                downColor: '#f85149', 
+                borderVisible: false, 
+                wickVisible: true,
+                priceFormat: { type: 'price', precision: 2, minMove: 0.01 },
+            });
+            
+            candleSeries.setData(data);
+            currentChart.timeScale().fitContent();
+            currentChart.timeScale().scrollToPosition(-5, false);
+            
+            // Добавляем линию последней цены
+            if (data.length > 0) {
+                const lastCandle = data[data.length - 1];
+                currentPriceLine = candleSeries.createPriceLine({
+                    price: lastCandle.close,
+                    color: '#8957e5',
+                    lineWidth: 2,
+                    lineStyle: LightweightCharts.LineStyle.Dashed,
+                    axisLabelVisible: true,
+                    title: 'Last',
+                });
+            }
+            
+            // Обработчик resize с debounce
+            let resizeTimeout;
+            const resizeHandler = () => {
+                clearTimeout(resizeTimeout);
+                resizeTimeout = setTimeout(() => {
+                    if (currentChart && chartContainer.isConnected) {
+                        currentChart.applyOptions({ width: chartContainer.clientWidth });
+                    }
+                }, 100);
+            };
+            
+            window.removeEventListener('resize', window._chartResizeHandler);
+            window._chartResizeHandler = resizeHandler;
+            window.addEventListener('resize', resizeHandler);
+        }
+
+        function updateChartData(data) {
+            if (!candleSeries || !currentChart) {
+                // Если график не инициализирован, создаём его
+                renderChart(data);
+                return;
+            }
+            
+            candleSeries.setData(data);
+            
+            // Обновляем линию цены
+            if (data.length > 0) {
+                const lastCandle = data[data.length - 1];
+                
+                // Удаляем старую линию и создаём новую
+                if (currentPriceLine) {
+                    candleSeries.removePriceLine(currentPriceLine);
+                }
+                
+                currentPriceLine = candleSeries.createPriceLine({
+                    price: lastCandle.close,
+                    color: '#8957e5',
+                    lineWidth: 2,
+                    lineStyle: LightweightCharts.LineStyle.Dashed,
+                    axisLabelVisible: true,
+                    title: 'Last',
+                });
+            }
+        }
+
+        // ============================================
+        // ОБНОВЛЕНИЕ UI
+        // ============================================
+        function updatePriceTicker(data) {
+            if (!data || data.length < 2) return;
+            
+            const lastCandle = data[data.length - 1];
+            const firstCandle = data[0];
+            
+            const currentPrice = lastCandle.close;
+            const openPrice = firstCandle.open;
+            const change = currentPrice - openPrice;
+            const changePercent = (change / openPrice) * 100;
+            
+            document.getElementById('currentPrice').innerText = currentPrice.toFixed(2);
+            
+            const changeEl = document.getElementById('priceChange');
+            const changePercentEl = document.getElementById('changePercent');
+            const changeValueEl = document.getElementById('changeValue');
+            
+            const sign = change >= 0 ? '+' : '';
+            const changeClass = change >= 0 ? 'positive' : 'negative';
+            
+            changeEl.innerText = `${sign}${change.toFixed(2)}`;
+            changeEl.className = `ticker-change ${changeClass}`;
+            
+            changePercentEl.innerText = `${sign}${changePercent.toFixed(2)}%`;
+            changePercentEl.className = `ticker-value ${changeClass}`;
+            
+            changeValueEl.innerText = `(${sign}${change.toFixed(2)})`;
+            changeValueEl.className = `ticker-change ${changeClass}`;
+        }
+
+        function updateLastUpdateTime() {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('ru-RU');
+            const dateStr = now.toLocaleDateString('ru-RU');
+            document.getElementById('lastUpdate').innerHTML = `
+                <span class="status-indicator active" id="statusIndicator"></span>
+                Последнее обновление: ${dateStr} ${timeStr}
+            `;
+        }
+
+        function updateTfDescription(tf) {
+            const descEl = document.getElementById('tfDescription');
+            const config = tfConfig[tf];
+            if (!config) return;
+            
+            const descriptions = {
+                1: '⚡ <strong>1-минутный таймфрейм</strong> — максимально точное отслеживание цены.',
+                10: '🔹 <strong>10-минутный таймфрейм</strong> — для скальпинга.',
+                60: '📊 <strong>1-часовой таймфрейм</strong> — анализ краткосрочных движений.',
+                240: '📈 <strong>4-часовой таймфрейм</strong> — среднесрочный тренд.',
+                1440: '📉 <strong>Дневной таймфрейм</strong> — глобальный тренд.',
+                10080: '📅 <strong>Недельный таймфрейм</strong> — долгосрочная перспектива.'
+            };
+            
+            descEl.innerHTML = descriptions[tf] || '';
+        }
+
+        // ============================================
+        // УПРАВЛЕНИЕ ТАЙМФРЕЙМАМИ
+        // ============================================
+        function initTimeframeButtons() {
+            const container = document.getElementById('tfSelector');
+            
+            container.addEventListener('click', function(e) {
+                const btn = e.target.closest('.tf-btn');
+                if (!btn) return;
+                
+                e.preventDefault();
+                e.stopPropagation();
+                
+                const newTf = parseInt(btn.dataset.tf);
+                if (newTf === currentTf) return;
+                
+                // Обновляем UI кнопок
+                document.querySelectorAll('.tf-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                
+                // Переключаем таймфрейм
+                currentTf = newTf;
+                
+                console.log('Переключение на таймфрейм:', newTf, tfConfig[newTf]?.name);
+                
+                // Проверяем кэш
+                const cached = tfDataCache.get(newTf);
+                const cacheAge = cached ? Date.now() - cached.lastUpdate : Infinity;
+                
+                if (cached && cacheAge < 30000) {
+                    // Используем кэш если он свежий (< 30 сек)
+                    console.log('Используем кэшированные данные');
+                    renderChart(cached.data);
+                    updatePriceTicker(cached.data);
+                    updateLastUpdateTime();
+                    updateTfDescription(newTf);
+                } else {
+                    // Загружаем новые данные
+                    fetchMoexData(newTf, false);
+                }
+            });
+        }
+
+        // ============================================
+        // АВТООБНОВЛЕНИЕ
+        // ============================================
+        function startAutoUpdate() {
+            stopAutoUpdate();
+            
+            countdownSeconds = 30;
+            updateTimerDisplay();
+            updateAutoStatus(true);
+            
+            // Обновление данных каждые 30 секунд
+            autoUpdateInterval = setInterval(() => {
+                if (document.getElementById('autoUpdateCheck').checked) {
+                    console.log('Автообновление данных для TF:', currentTf);
+                    fetchMoexData(currentTf, true);
+                }
+            }, 30000);
+            
+            // AI-анализ каждые 5 минут
+            aiUpdateInterval = setInterval(() => {
+                if (document.getElementById('autoUpdateCheck').checked) {
+                    const apiKey = document.getElementById('api_key_input').value.trim();
+                    if (apiKey) {
+                        console.log('Автоматический AI-анализ');
+                        analyzeWithAI();
+                    }
+                }
+            }, 300000);
+            
+            // Таймер обратного отсчёта
+            countdownInterval = setInterval(() => {
+                if (document.getElementById('autoUpdateCheck').checked) {
+                    countdownSeconds--;
+                    if (countdownSeconds <= 0) {
+                        countdownSeconds = 30;
+                    }
+                    updateTimerDisplay();
+                }
+            }, 1000);
+        }
+
+        function stopAutoUpdate() {
+            if (autoUpdateInterval) {
+                clearInterval(autoUpdateInterval);
+                autoUpdateInterval = null;
+            }
+            if (aiUpdateInterval) {
+                clearInterval(aiUpdateInterval);
+                aiUpdateInterval = null;
+            }
+            if (countdownInterval) {
+                clearInterval(countdownInterval);
+                countdownInterval = null;
+            }
+            updateAutoStatus(false);
+        }
+
+        function updateAutoStatus(isActive) {
+            const statusEl = document.getElementById('autoStatus');
+            if (statusEl) {
+                statusEl.className = `status-indicator ${isActive ? 'active' : 'inactive'}`;
+            }
+        }
+
+        function resetCountdown() {
+            countdownSeconds = 30;
+            updateTimerDisplay();
+        }
+
+        function updateTimerDisplay() {
+            const minutes = Math.floor(countdownSeconds / 60);
+            const seconds = countdownSeconds % 60;
+            document.getElementById('timerDisplay').innerText = 
+                `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        }
+
+        // ============================================
+        // AI АНАЛИЗ
+        // ============================================
+        async function analyzeWithAI() {
+            const apiKey = document.getElementById('api_key_input').value.trim();
+            if (!apiKey) {
+                alert("Введите API-ключ OpenRouter");
+                return;
+            }
+            
+            // Получаем данные из кэша или текущие
+            const cached = tfDataCache.get(currentTf);
+            const historyData = cached?.data || [];
+            
+            if (historyData.length === 0) {
+                alert("Сначала дождитесь загрузки данных");
+                return;
+            }
+
+            document.getElementById('signal_text').innerText = "АНАЛИЗ...";
+            document.getElementById('ai_desc').innerText = "Запрос к DeepSeek...";
+            document.getElementById('statsGrid').style.display = 'none';
+
+            const lastData = historyData.slice(-50);
+            const config = tfConfig[currentTf];
+            const currentPrice = lastData[lastData.length - 1]?.close || 0;
+            
+            const requestBody = {
+                model: "deepseek/deepseek-chat",
+                messages: [{
+                    role: "user",
+                    content: `Ты профессиональный трейдер. Инструмент: ${TICKER} (фьючерс на доллар/рубль). Таймфрейм: ${config?.name || currentTf}. Текущая цена: ${currentPrice}.
+
+Данные свечей (open, high, low, close) за последние ${lastData.length} периодов:
+${JSON.stringify(lastData.slice(-30))}
+
+Проведи технический анализ и ответь в формате JSON:
+{
+  "signal": "ПОКУПКА|ПРОДАЖА|ДЕРЖАТЬ",
+  "confidence": 0-100,
+  "rsi": число,
+  "macd": "описание",
+  "ema20": число,
+  "ema50": число,
+  "trend": "восходящий|нисходящий|боковик",
+  "reason": "краткое обоснование"
+}`
+                }]
+            };
+
+            let apiUrl = "https://openrouter.ai/api/v1/chat/completions";
+            let fetchOptions = {
+                method: "POST",
+                headers: {
+                    "Authorization": `Bearer ${apiKey}`,
+                    "Content-Type": "application/json",
+                    "HTTP-Referer": window.location.href,
+                    "X-Title": "Si Analyzer"
+                },
+                body: JSON.stringify(requestBody)
+            };
+
+            if (useProxy) {
+                // Для POST запросов через прокси нужен другой подход
+                apiUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(apiUrl)}`;
+            }
+
+            try {
+                const response = await fetch(apiUrl, fetchOptions);
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const aiRes = await response.json();
+                if (aiRes.error) throw new Error(aiRes.error.message);
+
+                parseAndDisplayAIResponse(aiRes.choices[0].message.content);
+                resetCountdown();
+                
+            } catch (e) {
+                console.error("AI Error:", e);
+                document.getElementById('signal_text').innerText = "ОШИБКА";
+                document.getElementById('ai_desc').innerText = `Ошибка: ${e.message}`;
+                document.getElementById('signal_ui').className = "signal-display hold";
+            }
+        }
+
+        function parseAndDisplayAIResponse(answer) {
+            const ui = document.getElementById('signal_ui');
+            const stext = document.getElementById('signal_text');
+            const descEl = document.getElementById('ai_desc');
+            
+            let result = {
+                signal: "ДЕРЖАТЬ",
+                confidence: 50,
+                rsi: null,
+                macd: null,
+                ema20: null,
+                ema50: null,
+                trend: "неопределен",
+                reason: ""
+            };
+
+            try {
+                const jsonMatch = answer.match(/\{[\s\S]*\}/);
+                if (jsonMatch) {
+                    const parsed = JSON.parse(jsonMatch[0]);
+                    result = { ...result, ...parsed };
+                } else {
+                    const upperAns = answer.toUpperCase();
+                    if (upperAns.includes("ПОКУПКА") || upperAns.includes("BUY")) result.signal = "ПОКУПКА";
+                    else if (upperAns.includes("ПРОДАЖА") || upperAns.includes("SELL")) result.signal = "ПРОДАЖА";
+                    result.reason = answer.substring(0, 200);
+                }
+            } catch (e) {
+                const upperAns = answer.toUpperCase();
+                if (upperAns.includes("ПОКУПКА") || upperAns.includes("BUY")) result.signal = "ПОКУПКА";
+                else if (upperAns.includes("ПРОДАЖА") || upperAns.includes("SELL")) result.signal = "ПРОДАЖА";
+                result.reason = answer.substring(0, 200);
+            }
+
+            ui.className = "signal-display";
+            if (result.signal === "ПОКУПКА") {
+                ui.classList.add("buy");
+                stext.innerText = "ПОКУПКА";
+            } else if (result.signal === "ПРОДАЖА") {
+                ui.classList.add("sell");
+                stext.innerText = "ПРОДАЖА";
+            } else {
+                ui.classList.add("hold");
+                stext.innerText = "ДЕРЖАТЬ";
+            }
+
+            let descText = result.reason || answer.substring(0, 300);
+            if (result.confidence) descText = `Уверенность: ${result.confidence}%\n` + descText;
+            descEl.innerText = descText;
+
+            if (result.rsi || result.macd) {
+                document.getElementById('statsGrid').style.display = 'grid';
+                document.getElementById('statRsi').innerText = result.rsi ? result.rsi.toFixed(2) : '-';
+                document.getElementById('statMacd').innerText = result.macd || '-';
+                document.getElementById('statEma').innerText = (result.ema20 && result.ema50) 
+                    ? `${result.ema20.toFixed(2)} / ${result.ema50.toFixed(2)}` 
+                    : '-';
+                document.getElementById('statTrend').innerText = result.trend || '-';
+            }
+        }
+
+        // ============================================
+        // ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ UI
+        // ============================================
+        function saveConfig() {
+            const key = document.getElementById('api_key_input').value.trim();
+            if (key) {
+                if (safeSetLocalStorage('si_key', key)) {
+                    alert("Ключ сохранён");
+                } else {
+                    alert("Не удалось сохранить ключ (localStorage недоступен)");
+                }
+            } else {
+                safeSetLocalStorage('si_key', '');
+                alert("Ключ удалён");
+            }
+        }
+
+        function toggleProxy() {
+            useProxy = !useProxy;
+            const btn = document.getElementById('proxyBtn');
+            btn.innerText = useProxy ? "🔁 CORS-прокси: ВКЛ" : "🔁 CORS-прокси: ВЫКЛ";
+            btn.classList.toggle('active', useProxy);
+        }
+
+        function toggleExplain() {
+            const content = document.getElementById('explainContent');
+            const toggle = document.getElementById('explainToggle');
+            if (content.classList.contains('collapsed')) {
+                content.classList.remove('collapsed');
+                toggle.innerText = '−';
+            } else {
+                content.classList.add('collapsed');
+                toggle.innerText = '+';
+            }
+        }
+
+        // ============================================
+        // ИНИЦИАЛИЗАЦИЯ
+        // ============================================
+        window.addEventListener('DOMContentLoaded', () => {
+            // Загружаем сохранённый ключ
+            const savedKey = safeGetLocalStorage('si_key');
+            if (savedKey) {
+                document.getElementById('api_key_input').value = savedKey;
+            }
+            
+            // Инициализируем кнопки таймфреймов
+            initTimeframeButtons();
+            
+            // Загружаем начальные данные
+            fetchMoexData(60, false);
+            
+            // Запускаем автообновление если включено
+            const autoCheck = document.getElementById('autoUpdateCheck');
+            if (autoCheck && autoCheck.checked) {
+                startAutoUpdate();
+            }
+            
+            // Обработчик изменения чекбокса автообновления
+            autoCheck.addEventListener('change', function(e) {
+                if (e.target.checked) {
+                    startAutoUpdate();
+                } else {
+                    stopAutoUpdate();
+                }
+            });
+        });
+
+        // Очистка при закрытии страницы
+        window.addEventListener('beforeunload', () => {
+            stopAutoUpdate();
+            if (currentAbortController) {
+                currentAbortController.abort();
+            }
+        });
+    </script>
+</body>
+</html>
